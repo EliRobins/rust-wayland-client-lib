@@ -11,10 +11,10 @@ struct client_state;
 typedef struct client_state ClientState;
 
 typedef struct {
-    int top;
-    int right;
-    int bottom;
-    int left;
+    uint32_t top;
+    uint32_t right;
+    uint32_t bottom;
+    uint32_t left;
 } Margins;
 
 typedef struct {
@@ -33,26 +33,32 @@ typedef struct {
     uint32_t interactivity;
 } SurfaceConfig;
 
-// Initializes a client based on a SurfaceConfig and a render_pixels function
-ClientState *init_client(SurfaceConfig *config, void *user_data, const void *pixel_renderer);
-// This is blocking
+// Initialize the client
+ClientState *init_client(SurfaceConfig *config, uint32_t width, uint32_t height, void *user_data, const void *pixel_renderer);
+
+// Returns the number of dispatched events on sucess or -1 on failure. This is blocking
 int display_dispatch(ClientState *client_state);
-// Whether or not the display should close
+
+// The functions that work when the client has a layer surface
+void layer_surface_set_size(ClientState *client_state, uint32_t width, uint32_t height);
+void layer_surface_set_anchor(ClientState *client_state, uint32_t anchor);
+void layer_surface_set_exclusive_zone(ClientState *client_state, int32_t exclusive_zone);
+void layer_surface_set_margin(ClientState *client_state, uint32_t margin_top, uint32_t margin_right, uint32_t margin_bottom, uint32_t margin_left);
+void layer_surface_set_keyboard_interactivity(ClientState *client_state, uint32_t interactivity);
+void layer_surface_add_listener(ClientState *client_state);
+
+// Basic getters
 bool should_close(const ClientState *client_state);
-// Set the size of the display
-void set_size(ClientState *client_state, uint32_t width, uint32_t height);
-// The time of the last frame
 uint32_t get_last_frame(const ClientState *client_state);
-// The time difference between frames
 uint32_t get_dt(const ClientState *client_state);
-// The width of the display
-int get_width(const ClientState *client_state);
-// The height of the display
-int get_height(const ClientState *client_state);
-// Destroys the client, setting it completely empty and destroying the necessary components
+uint32_t get_width(const ClientState *client_state);
+uint32_t get_height(const ClientState *client_state);
+
+// Clean up all of the members of the client state by calling appropriate destructors
 void destroy(ClientState *client_state);
 
 // Not implemented in client.c
-void render_pixels(uint32_t* pixels, int width, int height, void *data, const void *pixel_renderer);
+void render_pixels(uint32_t* pixels, uint32_t width, uint32_t height, void *data, const void *pixel_renderer);
+void configure_surface(ClientState *client_state);
 
 #endif

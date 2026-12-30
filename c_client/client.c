@@ -65,14 +65,14 @@ struct client_state {
     // Objects
     struct wl_surface *wl_surface;
     struct zwlr_layer_surface_v1 *zwlr_layer_surface_v1;
+    // Pixel renderer (this is a FnOnce(*mut u32, ffi::c_int, ffi::c_int, *mut ffi::c_void) in Rust)
+    const void *pixel_renderer;
     // User-accessible state
     void *user_data;
     uint32_t last_frame;
     uint32_t dt;
-    int width, height;
+    uint32_t width, height;
     bool closed;
-    // Pixel renderer (this is a FnOnce(*mut u32, ffi::c_int, ffi::c_int, *mut ffi::c_void) in Rust)
-    const void *pixel_renderer;
 };
 
 static void wl_buffer_release(void *UNUSED(data), struct wl_buffer *wl_buffer) {
@@ -86,9 +86,9 @@ static const struct wl_buffer_listener wl_buffer_listener = {
 
 // Important function does important stuff
 static struct wl_buffer *draw_frame(ClientState *client_state) {
-    int width = client_state->width, height = client_state->height;
-    int stride = width * 4;
-    int size = stride * height;
+    uint32_t width = client_state->width, height = client_state->height;
+    uint32_t stride = width * 4;
+    size_t size = stride * height;
 
     int fd = allocate_shm_file(size);
     if (fd == -1) return NULL;
@@ -208,9 +208,29 @@ static const struct wl_registry_listener wl_registry_listener = {
     .global_remove = registry_global_remove,
 };
 
+bool set_layer_surface(ClientState *client_state, uint32_t layer) {
+    if (client_state->zwlr_layer_surface_v1 == NULL) {
+        client_state->zwlr_layer_surface_v1 = zwlr_layer_shell_v1_get_layer_surface(client_state->zwlr_layer_shell_v1, client_state->wl_surface, NULL, layer, "LAYER_SURFACE");
+        return true;
+    } else {
+        return false;
+    }
+}
+
 // Initialize the client state based on a SurfaceConfig
-ClientState *init_client(SurfaceConfig *config, void *user_data, const void *pixel_renderer) {
-    ClientState *client_state = malloc(sizeof(ClientState));
+ClientState *init_client(SurfaceConfig *config, uint32_t width, uint32_t height, void *user_data, const void *pixel_renderer) {
+    // Ensure all the bytes are initialized to zero
+    ClientState *client_state = calloc(1, sizeof(ClientState));
+
+    client_state->wl_display = wl_display_connect(NULL);
+    client_state->wl_registry = wl_display_get_registry(client_state->wl_display);
+    wl_registry_add_listener(client_state->wl_registry, &wl_registry_listener, client_state);
+    wl_display_roundtrip(client_state->wl_display);
+
+    client_state->wl_surface = wl_compositor_create_surface(client_state->wl_compositor);
+    // Stop the display from absorbing mouse inputs (mouse passthrough)
+    wl_surface_set_input_region(client_state->wl_surface, wl_compositor_create_region(client_state->wl_compositor));
+
     // Set the client's dimensions to those specified by the config
     client_state->width = config->width, client_state->height = config->height;
     // Store a pointer to the user's data so that they can access whatever they need to draw the display
@@ -218,31 +238,26 @@ ClientState *init_client(SurfaceConfig *config, void *user_data, const void *pix
     // Store the pixel renderer
     client_state->pixel_renderer = pixel_renderer;
 
-    // Couldn't even tell you
-    client_state->wl_display = wl_display_connect(NULL);
-    client_state->wl_registry = wl_display_get_registry(client_state->wl_display);
-    wl_registry_add_listener(client_state->wl_registry, &wl_registry_listener, client_state);
-    wl_display_roundtrip(client_state->wl_display);
 
 
-    client_state->wl_surface = wl_compositor_create_surface(client_state->wl_compositor);
-    // Stop the display from absorbing mouse inputs (mouse passthrough)
-    wl_surface_set_input_region(client_state->wl_surface, wl_compositor_create_region(client_state->wl_compositor));
-
+    configure_surface(client_state);
     // Get a layer_surface which we can now do stuff with (yay)
-    client_state->zwlr_layer_surface_v1 = zwlr_layer_shell_v1_get_layer_surface(client_state->zwlr_layer_shell_v1, client_state->wl_surface, NULL, config->layer, "LAYER_SURFACE");
+    set_layer_surface(client_state, config->layer);
     // Sets the layer surface's dimensions to what they should be
-    zwlr_layer_surface_v1_set_size(client_state->zwlr_layer_surface_v1, client_state->width, client_state->height);
+    layer_surface_set_size(client_state, client_state->width, client_state->height);
     // Sets the layer surface's position onscreen using anchors
-    zwlr_layer_surface_v1_set_anchor(client_state->zwlr_layer_surface_v1, config->anchor);
+    layer_surface_set_anchor(client_state, config->anchor);
     // This is -1 so that the compositor doesn't move it to accomodate for other surfaces
-    zwlr_layer_surface_v1_set_exclusive_zone(client_state->zwlr_layer_surface_v1, -1);
+    layer_surface_set_exclusive_zone(client_state, -1);
     // Sets the layer surface's margins to those specified by the config
-    zwlr_layer_surface_v1_set_margin(client_state->zwlr_layer_surface_v1, config->margins.top, config->margins.right, config->margins.bottom, config->margins.left);
+    layer_surface_set_margin(client_state, config->margins.top, config->margins.right, config->margins.bottom, config->margins.left);
     // Sets the layer surface's keyboard interactivity to those specified by the config
-    zwlr_layer_surface_v1_set_keyboard_interactivity(client_state->zwlr_layer_surface_v1, config->interactivity);
-    // Attaches a listener to the layer surfaces for configure or closed events
-    zwlr_layer_surface_v1_add_listener(client_state->zwlr_layer_surface_v1, &zwlr_layer_surface_v1_listener, client_state);
+    layer_surface_set_keyboard_interactivity(client_state, config->interactivity);
+
+    // Attach the layer surface listener to listen for configure or close events
+    layer_surface_add_listener(client_state);
+
+
 
     // This is probably important
     wl_surface_commit(client_state->wl_surface);
@@ -254,18 +269,45 @@ ClientState *init_client(SurfaceConfig *config, void *user_data, const void *pix
     return client_state;
 }
 
-// Functions for the user
-
 int display_dispatch(ClientState *client_state) {
+    // `wl_display_dispatch` returns the number of dispatched events on sucess or -1 on failure
     return wl_display_dispatch(client_state->wl_display);
+}
+
+void layer_surface_set_size(ClientState *client_state, uint32_t width, uint32_t height) {
+    zwlr_layer_surface_v1_set_size(client_state->zwlr_layer_surface_v1, width, height);
+}
+
+void layer_surface_set_anchor(ClientState *client_state, uint32_t anchor) {
+    zwlr_layer_surface_v1_set_anchor(client_state->zwlr_layer_surface_v1, anchor);
+}
+
+void layer_surface_set_exclusive_zone(ClientState *client_state, int32_t exclusive_zone) {
+    // Positive value is only meaninful in the anchor is an edge, and then
+    // it represents the distance from the edge in surface-local coordinates
+    // to consider exclusive.
+    // Setting it to zero indicates that the surface would like to be moved
+    // to avoid occluding surfaces with a positive exclusive zone.
+    // Setting it to -1 indicates that the surface wouldn't like to be moved.
+    zwlr_layer_surface_v1_set_exclusive_zone(client_state->zwlr_layer_surface_v1, exclusive_zone);
+}
+
+void layer_surface_set_margin(ClientState *client_state, uint32_t margin_top, uint32_t margin_right, uint32_t margin_bottom, uint32_t margin_left) {
+    // Even though this technically takes iint32_t, I've decided the margins must be non-negative
+    zwlr_layer_surface_v1_set_margin(client_state->zwlr_layer_surface_v1, (int32_t)margin_top, (int32_t)margin_right, (int32_t)margin_bottom, margin_left);
+}
+
+void layer_surface_set_keyboard_interactivity(ClientState *client_state, uint32_t interactivity) {
+    zwlr_layer_surface_v1_set_keyboard_interactivity(client_state->zwlr_layer_surface_v1, interactivity);
+}
+
+// Attaches a listener to the layer surfaces for configure or closed events
+void layer_surface_add_listener(ClientState *client_state) {
+    zwlr_layer_surface_v1_add_listener(client_state->zwlr_layer_surface_v1, &zwlr_layer_surface_v1_listener, client_state);
 }
 
 bool should_close(const ClientState *client_state) {
     return client_state->closed;
-}
-
-void set_size(ClientState *client_state, uint32_t width, uint32_t height) {
-    zwlr_layer_surface_v1_set_size(client_state->zwlr_layer_surface_v1, width, height);
 }
 
 uint32_t get_last_frame(const ClientState *client_state) {
@@ -276,11 +318,11 @@ uint32_t get_dt(const ClientState *client_state) {
     return client_state->dt;
 }
 
-int get_width(const ClientState *client_state) {
+uint32_t get_width(const ClientState *client_state) {
     return client_state->width;
 }
 
-int get_height(const ClientState *client_state) {
+uint32_t get_height(const ClientState *client_state) {
     return client_state->height;
 }
 
@@ -307,5 +349,5 @@ void destroy(ClientState *client_state) {
         client_state->wl_compositor = NULL;
     }
 
-    *client_state = (ClientState) { 0 };
+    free(client_state);
 }
