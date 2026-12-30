@@ -1,0 +1,145 @@
+use crate::{
+    config_types::SurfaceConfig,
+    pixels::Pixels,
+    c_wrapper,
+};
+
+use std::{
+    time::Duration,
+    ffi, marker,
+};
+
+pub struct ClientState<T> {
+    ptr: c_wrapper::OpaqueMut,
+    pixel_renderer: Box<c_wrapper::PixelRendererBox>,
+    _marker: marker::PhantomData<T>
+}
+
+fn construct_pixel_renderer_box<T: 'static>(render_pixels: impl Fn(&mut Pixels, &mut T) + 'static) -> c_wrapper::PixelRendererBox {
+    use std::slice;
+
+    let pixel_renderer_box = move |pixels: *mut u32, width: ffi::c_int, height: ffi::c_int, data: *mut ffi::c_void| {
+        let pixels_slice = unsafe {
+            slice::from_raw_parts_mut(pixels, (width * height) as usize)
+        };
+
+        let mut pixels = Pixels::new(pixels_slice, width as usize, height as usize);
+
+        let data_reference = unsafe {
+            data.cast::<T>().as_mut().expect("data pointer should be valid")
+        };
+
+        render_pixels(&mut pixels, data_reference);
+    };
+
+    Box::new(pixel_renderer_box)
+}
+
+#[allow(dead_code)]
+impl<T: 'static> ClientState<T> {
+    /// Initialize the client state based on a config and a pointer to user data
+    pub fn new(user_data: &mut T, config: SurfaceConfig, render_pixels: impl Fn(&mut Pixels, &mut T) + 'static) -> Self {
+        use std::ptr;
+
+        let c_config = &config.into() as *const c_wrapper::SurfaceConfig;
+        let c_user_data = ptr::from_mut(user_data).cast::<ffi::c_void>();
+
+        let pixel_renderer = Box::new(construct_pixel_renderer_box(render_pixels));
+        let raw_pixel_renderer = Box::into_raw(pixel_renderer);
+        let c_pixel_renderer = raw_pixel_renderer as *const ffi::c_void;
+
+        let client_state = unsafe {
+            c_wrapper::init_client(c_config, c_user_data, c_pixel_renderer)
+        };
+
+        Self {
+            ptr: client_state,
+            pixel_renderer: unsafe { Box::from_raw(raw_pixel_renderer) },
+            _marker: marker::PhantomData,
+        }
+    }
+
+    /// A blocking check that determines if/when the next frame should occur.
+    pub fn display_dispatch(&self) -> bool {
+        let dispatch = unsafe {
+            c_wrapper::display_dispatch(self.ptr)
+        };
+        dispatch != 0
+    }
+
+    /// Whether or not the display should close.
+    /// # Returns
+    ///
+    /// `bool` - If the display should close.
+    pub fn should_close(&self) -> bool {
+        unsafe {
+            c_wrapper::should_close(self.ptr.as_const())
+        }
+    }
+
+    /// Requests to set the size of the display.
+    /// # Arguments
+    ///
+    /// `width` - How wide in pixels the display should request to be set to.
+    /// `height` - How high in pixels the display should request to be set to.
+    pub fn set_size(&self, width: u32, height: u32) {
+        unsafe {
+            c_wrapper::set_size(self.ptr, width, height);
+        }
+    }
+
+    /// Gets the time of the last frame.
+    /// # Returns
+    ///
+    /// `u32` - The time at which the last frame occured.
+    pub fn last_frame_time(&self) -> u32 {
+        unsafe {
+            c_wrapper::get_last_frame_time(self.ptr.as_const())
+        }
+    }
+
+    /// Gets the duration of the last frame.
+    /// # Returns
+    ///
+    /// `Duration` - A duration representing how long the last frame took.
+    pub fn dt(&self) -> Duration {
+        let frame_time = unsafe {
+            c_wrapper::get_dt(self.ptr.as_const())
+        };
+        Duration::from_millis(u64::from(frame_time))
+    }
+
+    /// Gets the width of the display.
+    /// # Returns
+    ///
+    /// `u32` - The width in pixels of the display
+    pub fn width(&self) -> u32 {
+        let width = unsafe {
+            c_wrapper::get_width(self.ptr.as_const())
+        };
+        width as u32
+    }
+
+    /// Gets the height of the display.
+    /// # Returns
+    ///
+    /// `u32` - The height in pixels of the display
+    pub fn height(&self) -> u32 {
+        let height = unsafe {
+            c_wrapper::get_height(self.ptr.as_const())
+        };
+        height as u32
+    }
+}
+
+impl<T> Drop for ClientState<T> {
+    fn drop(&mut self) {
+        unsafe {
+            // Destroys the client, setting it completely empty and destroying the necessary components
+            c_wrapper::destroy(self.ptr);
+        }
+
+        // Make sure the pixel renderer is dropped
+        let _ = self.pixel_renderer;
+    }
+}
