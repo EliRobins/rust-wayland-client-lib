@@ -87,12 +87,24 @@ pub extern "C" fn configure_surface(client_state: OpaqueMut, config_data: *const
             let c_exclusive_zone = i32::from(exclusive_zone);
 
             unsafe {
+                // Set the role of the client's surface to a layer surface
                 set_layer_surface(client_state, c_layer);
+                // Set the size of the client's layer surface from a width and height
                 layer_surface_set_size(client_state, c_width, c_height);
+                // Set the anchor of the client's layer surface based on a bitmap
                 layer_surface_set_anchor(client_state, c_anchor);
+                // Set the exclusive zone of the client's layer surface
+                // Positive values are meaningful if the anchor is an edge, in which
+                // case it represents the distance from the edge to consider exclusive
+                // Setting it to zero means the surface is fine being moved
+                // Setting it to negative one means the surface would not appreciate
+                // being moved
                 layer_surface_set_exclusive_zone(client_state, c_exclusive_zone);
+                // Set the margins to each side of the client's layer surface
                 layer_surface_set_margin(client_state, c_margins.0, c_margins.1, c_margins.2, c_margins.3);
+                // Set how the keyboard interacts with the client's layer surface
                 layer_surface_set_keyboard_interactivity(client_state, c_interactivity);
+                // Attaches the listener to the layer surface for configure or close events
                 layer_surface_add_listener(client_state);
             }
         },
