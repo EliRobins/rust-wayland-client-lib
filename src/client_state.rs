@@ -1,5 +1,5 @@
 use crate::{
-    config_types::SurfaceConfig,
+    config_types::{Role, SurfaceConfig},
     pixels::Pixels,
     c_wrapper,
 };
@@ -12,6 +12,7 @@ use std::{
 pub struct ClientState<T> {
     ptr: c_wrapper::OpaqueMut,
     pixel_renderer: Box<c_wrapper::PixelRendererBox>,
+    role: Role,
     _marker: marker::PhantomData<T>
 }
 
@@ -57,7 +58,30 @@ impl<T: 'static> ClientState<T> {
         Self {
             ptr: client_state,
             pixel_renderer: unsafe { Box::from_raw(raw_pixel_renderer) },
+            role: config.role_config.as_role(),
             _marker: marker::PhantomData,
+        }
+    }
+
+    /// TODO: comment this
+    pub fn set_changed(&mut self) {
+        unsafe {
+            c_wrapper::set_changed(self.ptr, true);
+        }
+    }
+
+    /// Requests to set the size of the display.
+    /// # Arguments
+    ///
+    /// `width` - How wide in pixels the display should request to be set to.
+    /// `height` - How high in pixels the display should request to be set to.
+    pub fn set_size(&mut self, width: u32, height: u32) {
+        match self.role {
+            Role::LayerSurface => {
+                unsafe {
+                    c_wrapper::layer_surface_set_size(self.ptr, width, height);
+                }
+            },
         }
     }
 
@@ -67,7 +91,7 @@ impl<T: 'static> ClientState<T> {
         let dispatch = unsafe {
             c_wrapper::display_dispatch(self.ptr)
         };
-        dispatch != 0
+        dispatch > 0
     }
 
     /// Whether or not the display should close.
@@ -78,17 +102,6 @@ impl<T: 'static> ClientState<T> {
     pub fn should_close(&self) -> bool {
         unsafe {
             c_wrapper::should_close(self.ptr.as_const())
-        }
-    }
-
-    /// Requests to set the size of the display.
-    /// # Arguments
-    ///
-    /// `width` - How wide in pixels the display should request to be set to.
-    /// `height` - How high in pixels the display should request to be set to.
-    pub fn set_size(&self, width: u32, height: u32) {
-        unsafe {
-            c_wrapper::layer_surface_set_size(self.ptr, width, height);
         }
     }
 

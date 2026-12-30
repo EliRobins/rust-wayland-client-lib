@@ -1,31 +1,33 @@
 pub mod layer_surface {
     #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
-    pub enum Anchor  {
-        #[default]
-        None,
-        Top,
-        Bottom,
-        Left,
-        Right,
-        TopLeft,
-        TopRight,
-        BottomLeft,
-        BottomRight,
+    pub struct Anchor  {
+        pub top: bool,
+        pub bottom: bool,
+        pub left: bool,
+        pub right: bool,
     }
 
     impl From<Anchor> for u32 {
         fn from(anchor: Anchor) -> Self {
-            match anchor {
-                Anchor::Top         => 0b0001,
-                Anchor::Bottom      => 0b0010,
-                Anchor::Left        => 0b0100,
-                Anchor::Right       => 0b1000,
-                Anchor::TopLeft     => 0b0101,
-                Anchor::TopRight    => 0b1001,
-                Anchor::BottomLeft  => 0b0110,
-                Anchor::BottomRight => 0b1010,
-                Anchor::None        => 0b0000,
+            let mut bit_anchor: u32 = 0b0000;
+
+            if anchor.top {
+                bit_anchor |= 0b0001;
             }
+
+            if anchor.bottom {
+                bit_anchor |= 0b0010;
+            }
+
+            if anchor.left {
+                bit_anchor |= 0b0100;
+            }
+
+            if anchor.right {
+                bit_anchor |= 0b1000;
+            }
+
+            bit_anchor
         }
     }
 
@@ -100,6 +102,11 @@ pub mod layer_surface {
 }
 
 #[derive(Clone, Hash, PartialEq, Eq, Debug)]
+pub enum Role {
+    LayerSurface,
+}
+
+#[derive(Clone, Hash, PartialEq, Eq, Debug)]
 pub enum RoleConfig {
     LayerSurface {
         anchor: layer_surface::Anchor,
@@ -110,10 +117,19 @@ pub enum RoleConfig {
     },
 }
 
+impl RoleConfig {
+    #[must_use]
+    pub fn as_role(&self) -> Role {
+        match self {
+            Self::LayerSurface { .. } => Role::LayerSurface,
+        }
+    }
+}
+
 #[derive(Clone, Hash, PartialEq, Eq, Debug)]
 pub struct SurfaceConfig {
     pub width: u32,
     pub height: u32,
-    pub title: String,
+    pub title: String, // TODO: add an actual use to this or remove it
     pub role_config: RoleConfig,
 }

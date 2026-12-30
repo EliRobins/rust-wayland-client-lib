@@ -45,6 +45,7 @@ unsafe extern "C" {
     pub fn get_width(client_state: OpaqueConst) -> u32;
     pub fn get_height(client_state: OpaqueConst) -> u32;
 
+    pub fn set_changed(client_state: OpaqueMut, changed: bool);
     pub fn destroy(client_state: OpaqueMut);
 }
 
