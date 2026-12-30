@@ -18,7 +18,7 @@ pub struct ClientState<T> {
 fn construct_pixel_renderer_box<T: 'static>(render_pixels: impl Fn(&mut Pixels, &mut T) + 'static) -> c_wrapper::PixelRendererBox {
     use std::slice;
 
-    let pixel_renderer_box = move |pixels: *mut u32, width: ffi::c_int, height: ffi::c_int, data: *mut ffi::c_void| {
+    let pixel_renderer_box = move |pixels: *mut u32, width: u32, height: u32, data: *mut ffi::c_void| {
         let pixels_slice = unsafe {
             slice::from_raw_parts_mut(pixels, (width * height) as usize)
         };
@@ -38,18 +38,20 @@ fn construct_pixel_renderer_box<T: 'static>(render_pixels: impl Fn(&mut Pixels, 
 #[allow(dead_code)]
 impl<T: 'static> ClientState<T> {
     /// Initialize the client state based on a config and a pointer to user data
-    pub fn new(user_data: &mut T, config: SurfaceConfig, render_pixels: impl Fn(&mut Pixels, &mut T) + 'static) -> Self {
+    pub fn new(user_data: &mut T, config: &SurfaceConfig, render_pixels: impl Fn(&mut Pixels, &mut T) + 'static) -> Self {
         use std::ptr;
 
-        let c_config = &config.into() as *const c_wrapper::SurfaceConfig;
+        let (c_width, c_height) = (config.width, config.height);
         let c_user_data = ptr::from_mut(user_data).cast::<ffi::c_void>();
 
         let pixel_renderer = Box::new(construct_pixel_renderer_box(render_pixels));
         let raw_pixel_renderer = Box::into_raw(pixel_renderer);
-        let c_pixel_renderer = raw_pixel_renderer as *const ffi::c_void;
+        let c_pixel_renderer = raw_pixel_renderer.cast_const().cast::<ffi::c_void>();
+
+        let c_config = ptr::from_ref(config).cast::<ffi::c_void>();
 
         let client_state = unsafe {
-            c_wrapper::init_client(c_config, c_user_data, c_pixel_renderer)
+            c_wrapper::init_client(c_width, c_height, c_user_data, c_pixel_renderer, c_config)
         };
 
         Self {
@@ -60,6 +62,7 @@ impl<T: 'static> ClientState<T> {
     }
 
     /// A blocking check that determines if/when the next frame should occur.
+    #[must_use]
     pub fn display_dispatch(&self) -> bool {
         let dispatch = unsafe {
             c_wrapper::display_dispatch(self.ptr)
@@ -71,6 +74,7 @@ impl<T: 'static> ClientState<T> {
     /// # Returns
     ///
     /// `bool` - If the display should close.
+    #[must_use]
     pub fn should_close(&self) -> bool {
         unsafe {
             c_wrapper::should_close(self.ptr.as_const())
@@ -84,7 +88,7 @@ impl<T: 'static> ClientState<T> {
     /// `height` - How high in pixels the display should request to be set to.
     pub fn set_size(&self, width: u32, height: u32) {
         unsafe {
-            c_wrapper::set_size(self.ptr, width, height);
+            c_wrapper::layer_surface_set_size(self.ptr, width, height);
         }
     }
 
@@ -92,6 +96,7 @@ impl<T: 'static> ClientState<T> {
     /// # Returns
     ///
     /// `u32` - The time at which the last frame occured.
+    #[must_use]
     pub fn last_frame_time(&self) -> u32 {
         unsafe {
             c_wrapper::get_last_frame_time(self.ptr.as_const())
@@ -102,6 +107,7 @@ impl<T: 'static> ClientState<T> {
     /// # Returns
     ///
     /// `Duration` - A duration representing how long the last frame took.
+    #[must_use]
     pub fn dt(&self) -> Duration {
         let frame_time = unsafe {
             c_wrapper::get_dt(self.ptr.as_const())
@@ -113,22 +119,22 @@ impl<T: 'static> ClientState<T> {
     /// # Returns
     ///
     /// `u32` - The width in pixels of the display
+    #[must_use]
     pub fn width(&self) -> u32 {
-        let width = unsafe {
+        unsafe {
             c_wrapper::get_width(self.ptr.as_const())
-        };
-        width as u32
+        }
     }
 
     /// Gets the height of the display.
     /// # Returns
     ///
     /// `u32` - The height in pixels of the display
+    #[must_use]
     pub fn height(&self) -> u32 {
-        let height = unsafe {
+        unsafe {
             c_wrapper::get_height(self.ptr.as_const())
-        };
-        height as u32
+        }
     }
 }
 

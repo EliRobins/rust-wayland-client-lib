@@ -208,17 +208,8 @@ static const struct wl_registry_listener wl_registry_listener = {
     .global_remove = registry_global_remove,
 };
 
-bool set_layer_surface(ClientState *client_state, uint32_t layer) {
-    if (client_state->zwlr_layer_surface_v1 == NULL) {
-        client_state->zwlr_layer_surface_v1 = zwlr_layer_shell_v1_get_layer_surface(client_state->zwlr_layer_shell_v1, client_state->wl_surface, NULL, layer, "LAYER_SURFACE");
-        return true;
-    } else {
-        return false;
-    }
-}
-
 // Initialize the client state based on a SurfaceConfig
-ClientState *init_client(SurfaceConfig *config, uint32_t width, uint32_t height, void *user_data, const void *pixel_renderer) {
+ClientState *init_client(uint32_t width, uint32_t height, void *user_data, const void *pixel_renderer, const void *config_data) {
     // Ensure all the bytes are initialized to zero
     ClientState *client_state = calloc(1, sizeof(ClientState));
 
@@ -232,32 +223,13 @@ ClientState *init_client(SurfaceConfig *config, uint32_t width, uint32_t height,
     wl_surface_set_input_region(client_state->wl_surface, wl_compositor_create_region(client_state->wl_compositor));
 
     // Set the client's dimensions to those specified by the config
-    client_state->width = config->width, client_state->height = config->height;
+    client_state->width = width, client_state->height = height;
     // Store a pointer to the user's data so that they can access whatever they need to draw the display
     client_state->user_data = user_data;
     // Store the pixel renderer
     client_state->pixel_renderer = pixel_renderer;
 
-
-
-    configure_surface(client_state);
-    // Get a layer_surface which we can now do stuff with (yay)
-    set_layer_surface(client_state, config->layer);
-    // Sets the layer surface's dimensions to what they should be
-    layer_surface_set_size(client_state, client_state->width, client_state->height);
-    // Sets the layer surface's position onscreen using anchors
-    layer_surface_set_anchor(client_state, config->anchor);
-    // This is -1 so that the compositor doesn't move it to accomodate for other surfaces
-    layer_surface_set_exclusive_zone(client_state, -1);
-    // Sets the layer surface's margins to those specified by the config
-    layer_surface_set_margin(client_state, config->margins.top, config->margins.right, config->margins.bottom, config->margins.left);
-    // Sets the layer surface's keyboard interactivity to those specified by the config
-    layer_surface_set_keyboard_interactivity(client_state, config->interactivity);
-
-    // Attach the layer surface listener to listen for configure or close events
-    layer_surface_add_listener(client_state);
-
-
+    configure_surface(client_state, config_data);
 
     // This is probably important
     wl_surface_commit(client_state->wl_surface);
@@ -272,6 +244,15 @@ ClientState *init_client(SurfaceConfig *config, uint32_t width, uint32_t height,
 int display_dispatch(ClientState *client_state) {
     // `wl_display_dispatch` returns the number of dispatched events on sucess or -1 on failure
     return wl_display_dispatch(client_state->wl_display);
+}
+
+bool set_layer_surface(ClientState *client_state, uint32_t layer) {
+    if (client_state->zwlr_layer_surface_v1 == NULL) {
+        client_state->zwlr_layer_surface_v1 = zwlr_layer_shell_v1_get_layer_surface(client_state->zwlr_layer_shell_v1, client_state->wl_surface, NULL, layer, "LAYER_SURFACE");
+        return true;
+    } else {
+        return false;
+    }
 }
 
 void layer_surface_set_size(ClientState *client_state, uint32_t width, uint32_t height) {

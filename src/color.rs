@@ -2,6 +2,7 @@
 pub struct Color(u32);
 
 impl Color {
+    #[must_use]
     pub const fn new(red: u8, green: u8, blue: u8, alpha: u8) -> Self {
         let alpha_component = (alpha as u32) << 24;
         let red_component = (red as u32) << 16;
@@ -10,26 +11,32 @@ impl Color {
         Self(alpha_component + red_component + green_component + blue_component)
     }
 
+    #[must_use]
     pub const fn red(self) -> u8 {
         (self.0 >> 16) as u8
     }
 
+    #[must_use]
     pub const fn green(self) -> u8 {
         (self.0 >> 8) as u8
     }
 
+    #[must_use]
     pub const fn blue(self) -> u8 {
         self.0 as u8
     }
 
+    #[must_use]
     pub const fn alpha(self) -> u8 {
         (self.0 >> 24) as u8
     }
 
+    #[must_use]
     pub const fn get(self) -> u32 {
         self.0
     }
 
+    #[must_use]
     pub const fn lerp_components(x: Self, y: Self, (t_red, t_green, t_blue, t_alpha): (f32, f32, f32, f32)) -> Self {
         const fn lerp(x: u8, y: u8, t: f32) -> u8 {
             (x as f32 * (1.0 - t) + y as f32 * t) as u8
@@ -43,6 +50,7 @@ impl Color {
         Self::new(lerped_red, lerped_green, lerped_blue, lerped_alpha)
     }
 
+    #[must_use]
     pub const fn lerp(x: Self, y: Self, t: f32) -> Self {
         Self::lerp_components(x, y, (t, t, t, t))
     }
