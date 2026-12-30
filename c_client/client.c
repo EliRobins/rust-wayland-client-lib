@@ -72,6 +72,7 @@ struct client_state {
     uint32_t last_frame;
     uint32_t dt;
     uint32_t width, height;
+    bool changed;
     bool closed;
 };
 
@@ -126,8 +127,15 @@ static void zwlr_layer_surface_v1_configure(
 
     zwlr_layer_surface_v1_ack_configure(zwlr_layer_surface_v1, serial);
 
+    /*if (client_state->width == width && client_state->height == height) {
+        fprintf(stderr, "Bello world\n");
+        wl_surface_commit(client_state->wl_surface);
+        return;
+    }*/
+
     struct wl_buffer *buffer = draw_frame(client_state);
     wl_surface_attach(client_state->wl_surface, buffer, 0, 0);
+    //wl_surface_damage_buffer(client_state->wl_surface, 0, 0, width, height);
     wl_surface_commit(client_state->wl_surface);
 
     if (width == 0 || height == 0) {
@@ -164,10 +172,9 @@ static void wl_surface_frame_done(
     cb = wl_surface_frame(client_state->wl_surface);
     wl_callback_add_listener(cb, &wl_surface_frame_listener, client_state);
 
-    // Submit a frame for this event
     struct wl_buffer *buffer = draw_frame(client_state);
     wl_surface_attach(client_state->wl_surface, buffer, 0, 0);
-    wl_surface_damage_buffer(client_state->wl_surface, 0, 0, INT32_MAX ,INT32_MAX);
+    wl_surface_damage_buffer(client_state->wl_surface, 0, 0, client_state->width, client_state->height);
     wl_surface_commit(client_state->wl_surface);
 
     // Update the client's saved frame times
@@ -219,8 +226,10 @@ ClientState *init_client(uint32_t width, uint32_t height, void *user_data, const
     wl_display_roundtrip(client_state->wl_display);
 
     client_state->wl_surface = wl_compositor_create_surface(client_state->wl_compositor);
+    struct wl_region *empty_region = wl_compositor_create_region(client_state->wl_compositor);
     // Stop the display from absorbing mouse inputs (mouse passthrough)
-    wl_surface_set_input_region(client_state->wl_surface, wl_compositor_create_region(client_state->wl_compositor));
+    wl_surface_set_input_region(client_state->wl_surface, empty_region);
+    wl_region_destroy(empty_region);
 
     // Set the client's dimensions to those specified by the config
     client_state->width = width, client_state->height = height;
@@ -228,6 +237,8 @@ ClientState *init_client(uint32_t width, uint32_t height, void *user_data, const
     client_state->user_data = user_data;
     // Store the pixel renderer
     client_state->pixel_renderer = pixel_renderer;
+    // Set it to be changed initially
+    client_state->changed = true;
 
     configure_surface(client_state, config_data);
 
@@ -305,6 +316,10 @@ uint32_t get_width(const ClientState *client_state) {
 
 uint32_t get_height(const ClientState *client_state) {
     return client_state->height;
+}
+
+void set_changed(ClientState *client_state, bool changed) {
+    client_state->changed = changed;
 }
 
 void destroy(ClientState *client_state) {
