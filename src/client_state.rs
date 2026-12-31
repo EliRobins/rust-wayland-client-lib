@@ -84,7 +84,7 @@ impl<T: 'static> ClientState<T> {
         let dispatch = unsafe {
             c_wrapper::display_dispatch(self.ptr)
         };
-        dispatch > 0
+        dispatch != -1
     }
 
     /// Whether or not the display should close.

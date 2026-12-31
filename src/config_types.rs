@@ -138,6 +138,5 @@ impl RoleConfig {
 pub struct SurfaceConfig {
     pub width: u32,
     pub height: u32,
-    pub title: String, // TODO: add an actual use to this or remove it
     pub role_config: RoleConfig,
 }
