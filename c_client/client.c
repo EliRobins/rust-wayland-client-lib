@@ -129,7 +129,6 @@ static void zwlr_layer_surface_v1_configure(
 
     struct wl_buffer *buffer = NULL;
     if (client_state->changed || client_state->width != width || client_state->height != height) {
-        fprintf(stderr, "C: the client state changed or the dimensions changed.\n");
         buffer = draw_frame(client_state);
         wl_surface_attach(client_state->wl_surface, buffer, 0, 0);
         client_state->changed = false;
@@ -176,7 +175,6 @@ static void wl_surface_frame_done(
     wl_callback_add_listener(cb, &wl_surface_frame_listener, client_state);
 
     if (client_state->changed) {
-        fprintf(stderr, "C: The client state changed.\n");
         struct wl_buffer *buffer = draw_frame(client_state);
         wl_surface_attach(client_state->wl_surface, buffer, 0, 0);
         wl_surface_damage_buffer(client_state->wl_surface, 0, 0, client_state->width, client_state->height);
