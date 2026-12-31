@@ -127,16 +127,19 @@ static void zwlr_layer_surface_v1_configure(
 
     zwlr_layer_surface_v1_ack_configure(zwlr_layer_surface_v1, serial);
 
-    /*if (client_state->width == width && client_state->height == height) {
-        fprintf(stderr, "Bello world\n");
-        wl_surface_commit(client_state->wl_surface);
-        return;
-    }*/
+    struct wl_buffer *buffer = NULL;
+    if (client_state->changed || client_state->width != width || client_state->height != height) {
+        fprintf(stderr, "C: the client state changed or the dimensions changed.\n");
+        buffer = draw_frame(client_state);
+        wl_surface_attach(client_state->wl_surface, buffer, 0, 0);
+        client_state->changed = false;
+    }
 
-    struct wl_buffer *buffer = draw_frame(client_state);
-    wl_surface_attach(client_state->wl_surface, buffer, 0, 0);
-    //wl_surface_damage_buffer(client_state->wl_surface, 0, 0, width, height);
     wl_surface_commit(client_state->wl_surface);
+
+    if (buffer != NULL) {
+        wl_buffer_destroy(buffer);
+    }
 
     if (width == 0 || height == 0) {
         // Compositor is deferring to us, so we don't have to update our stored width or height
@@ -172,9 +175,14 @@ static void wl_surface_frame_done(
     cb = wl_surface_frame(client_state->wl_surface);
     wl_callback_add_listener(cb, &wl_surface_frame_listener, client_state);
 
-    struct wl_buffer *buffer = draw_frame(client_state);
-    wl_surface_attach(client_state->wl_surface, buffer, 0, 0);
-    wl_surface_damage_buffer(client_state->wl_surface, 0, 0, client_state->width, client_state->height);
+    if (client_state->changed) {
+        fprintf(stderr, "C: The client state changed.\n");
+        struct wl_buffer *buffer = draw_frame(client_state);
+        wl_surface_attach(client_state->wl_surface, buffer, 0, 0);
+        wl_surface_damage_buffer(client_state->wl_surface, 0, 0, client_state->width, client_state->height);
+        client_state->changed = false;
+    }
+
     wl_surface_commit(client_state->wl_surface);
 
     // Update the client's saved frame times
@@ -267,6 +275,8 @@ bool set_layer_surface(ClientState *client_state, uint32_t layer) {
 }
 
 void layer_surface_set_size(ClientState *client_state, uint32_t width, uint32_t height) {
+    client_state->width = width;
+    client_state->height = height;
     zwlr_layer_surface_v1_set_size(client_state->zwlr_layer_surface_v1, width, height);
 }
 
@@ -316,6 +326,10 @@ uint32_t get_width(const ClientState *client_state) {
 
 uint32_t get_height(const ClientState *client_state) {
     return client_state->height;
+}
+
+bool get_changed(const ClientState *client_state) {
+    return client_state->changed;
 }
 
 void set_changed(ClientState *client_state, bool changed) {

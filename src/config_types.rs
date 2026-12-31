@@ -1,29 +1,37 @@
 pub mod layer_surface {
     #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
+    pub enum AnchorState {
+        #[default]
+        NotAnchored,
+        Anchored,
+    }
+
+    #[allow(clippy::struct_excessive_bools)]
+    #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
     pub struct Anchor  {
-        pub top: bool,
-        pub bottom: bool,
-        pub left: bool,
-        pub right: bool,
+        pub top: AnchorState,
+        pub bottom: AnchorState,
+        pub left: AnchorState,
+        pub right: AnchorState,
     }
 
     impl From<Anchor> for u32 {
         fn from(anchor: Anchor) -> Self {
             let mut bit_anchor: u32 = 0b0000;
 
-            if anchor.top {
+            if anchor.top == AnchorState::Anchored {
                 bit_anchor |= 0b0001;
             }
 
-            if anchor.bottom {
+            if anchor.bottom == AnchorState::Anchored {
                 bit_anchor |= 0b0010;
             }
 
-            if anchor.left {
+            if anchor.left == AnchorState::Anchored {
                 bit_anchor |= 0b0100;
             }
 
-            if anchor.right {
+            if anchor.right == AnchorState::Anchored {
                 bit_anchor |= 0b1000;
             }
 

@@ -63,13 +63,6 @@ impl<T: 'static> ClientState<T> {
         }
     }
 
-    /// TODO: comment this
-    pub fn set_changed(&mut self) {
-        unsafe {
-            c_wrapper::set_changed(self.ptr, true);
-        }
-    }
-
     /// Requests to set the size of the display.
     /// # Arguments
     ///
@@ -87,7 +80,7 @@ impl<T: 'static> ClientState<T> {
 
     /// A blocking check that determines if/when the next frame should occur.
     #[must_use]
-    pub fn display_dispatch(&self) -> bool {
+    pub fn display_dispatch(&mut self) -> bool {
         let dispatch = unsafe {
             c_wrapper::display_dispatch(self.ptr)
         };
@@ -147,6 +140,25 @@ impl<T: 'static> ClientState<T> {
     pub fn height(&self) -> u32 {
         unsafe {
             c_wrapper::get_height(self.ptr.as_const())
+        }
+    }
+
+    /// Gets if the client's pixel buffer should be redrawn on the next frame.
+    /// # Returns
+    /// 
+    /// `bool` - Whether or not the pixel renderer should be called again.
+    #[must_use]
+    pub fn changed(&self) -> bool {
+        unsafe {
+            c_wrapper::get_changed(self.ptr.as_const())
+        }
+    }
+
+    /// Flags that the client's pixel renderer should be called.
+    /// This needs to be called every time the screen should be redrawn.
+    pub fn set_changed(&mut self) {
+        unsafe {
+            c_wrapper::set_changed(self.ptr, true);
         }
     }
 }

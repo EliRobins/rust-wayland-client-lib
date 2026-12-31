@@ -32,10 +32,12 @@ uint32_t get_last_frame(const ClientState *client_state);
 uint32_t get_dt(const ClientState *client_state);
 uint32_t get_width(const ClientState *client_state);
 uint32_t get_height(const ClientState *client_state);
+bool get_changed(const ClientState *client_state);
 
-// TODO: improve this shitty comment
-// Set changed
+// Mark the client as having changed the display -- for optimization purposes
+// This needs to be called any time the screen should be redrawn by `render_pixels`
 void set_changed(ClientState *client_state, bool changed);
+
 // Clean up all of the members of the client state by calling appropriate destructors
 void destroy(ClientState *client_state);
 
