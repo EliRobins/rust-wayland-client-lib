@@ -29,7 +29,7 @@ pub mod layer_surface {
                 Anchor::TopLeft     => 0b0101,
                 Anchor::TopRight    => 0b1001,
                 Anchor::BottomLeft  => 0b0110,
-                Anchor::BottomRight => 0b0110,
+                Anchor::BottomRight => 0b1010,
                 Anchor::TopBar      => 0b1101,
                 Anchor::BottomBar   => 0b1110,
                 Anchor::LeftBar     => 0b0111,
