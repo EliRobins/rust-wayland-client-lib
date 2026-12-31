@@ -96,6 +96,7 @@ static struct wl_buffer *draw_frame(ClientState *client_state) {
 
     uint32_t *data = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
     if (data == MAP_FAILED) {
+        fprintf(stderr, "mmap failed\n");
         close(fd);
         return NULL;
     }
@@ -107,7 +108,9 @@ static struct wl_buffer *draw_frame(ClientState *client_state) {
 
     // Checking to ensure that the user hasn't already reclaimed the
     // client_state->pixel_renderer from the discard_pixel_renderer function
+    fprintf(stderr, "checking pixel_renderer != NULL\n");
     if (client_state->pixel_renderer != NULL) {
+        fprintf(stderr, "yep, pixel_renderer is not null\n");
         // This is a user-defined function to fill in the pixels
         render_pixels(data, width, height, client_state->user_data, client_state->pixel_renderer);
     }
@@ -129,6 +132,7 @@ static void zwlr_layer_surface_v1_configure(
 
     struct wl_buffer *buffer = NULL;
     if (client_state->changed || client_state->width != width || client_state->height != height) {
+        fprintf(stderr, "inside zwlr_layer_surface_v1_configure\n");
         buffer = draw_frame(client_state);
         wl_surface_attach(client_state->wl_surface, buffer, 0, 0);
         client_state->changed = false;
@@ -175,6 +179,7 @@ static void wl_surface_frame_done(
     wl_callback_add_listener(cb, &wl_surface_frame_listener, client_state);
 
     if (client_state->changed) {
+        fprintf(stderr, "inside wl_surface_frame_done\n");
         struct wl_buffer *buffer = draw_frame(client_state);
         wl_surface_attach(client_state->wl_surface, buffer, 0, 0);
         wl_surface_damage_buffer(client_state->wl_surface, 0, 0, client_state->width, client_state->height);
