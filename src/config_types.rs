@@ -6,7 +6,6 @@ pub mod layer_surface {
         Anchored,
     }
 
-    #[allow(clippy::struct_excessive_bools)]
     #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
     pub struct Anchor  {
         pub top: AnchorState,
