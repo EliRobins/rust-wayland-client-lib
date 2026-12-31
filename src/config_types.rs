@@ -1,40 +1,41 @@
 pub mod layer_surface {
     #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
-    pub enum AnchorState {
+    pub enum Anchor {
         #[default]
-        NotAnchored,
-        Anchored,
-    }
-
-    #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
-    pub struct Anchor  {
-        pub top: AnchorState,
-        pub bottom: AnchorState,
-        pub left: AnchorState,
-        pub right: AnchorState,
+        None,
+        Top,
+        Bottom,
+        Left,
+        Right,
+        TopLeft,
+        TopRight,
+        BottomLeft,
+        BottomRight,
+        TopBar,
+        BottomBar,
+        LeftBar,
+        RightBar,
+        All,
     }
 
     impl From<Anchor> for u32 {
         fn from(anchor: Anchor) -> Self {
-            let mut bit_anchor: u32 = 0b0000;
-
-            if anchor.top == AnchorState::Anchored {
-                bit_anchor |= 0b0001;
+            match anchor {
+                Anchor::None        => 0b0000,
+                Anchor::Top         => 0b0001,
+                Anchor::Bottom      => 0b0010,
+                Anchor::Left        => 0b0100,
+                Anchor::Right       => 0b1000,
+                Anchor::TopLeft     => 0b0101,
+                Anchor::TopRight    => 0b1001,
+                Anchor::BottomLeft  => 0b0110,
+                Anchor::BottomRight => 0b0110,
+                Anchor::TopBar      => 0b1101,
+                Anchor::BottomBar   => 0b1110,
+                Anchor::LeftBar     => 0b0111,
+                Anchor::RightBar    => 0b1011,
+                Anchor::All         => 0b1111,
             }
-
-            if anchor.bottom == AnchorState::Anchored {
-                bit_anchor |= 0b0010;
-            }
-
-            if anchor.left == AnchorState::Anchored {
-                bit_anchor |= 0b0100;
-            }
-
-            if anchor.right == AnchorState::Anchored {
-                bit_anchor |= 0b1000;
-            }
-
-            bit_anchor
         }
     }
 
