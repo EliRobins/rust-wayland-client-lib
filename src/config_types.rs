@@ -1,3 +1,6 @@
+use std::{ffi, ops};
+use crate::c_wrapper;
+
 pub mod layer_surface {
     #[derive(Copy, Clone, Hash, PartialEq, Eq, Debug, Default)]
     pub enum Anchor {
@@ -109,6 +112,86 @@ pub mod layer_surface {
     }
 }
 
+#[derive(Clone, Hash, PartialEq, Eq, Debug, Default)]
+pub struct InputRectangle {
+    coords: (u32, u32),
+    dimensions: (u32, u32),
+}
+
+#[derive(Clone, Hash, PartialEq, Eq, Debug)]
+pub enum InputRegion {
+    Region(*mut ffi::c_void),
+    All,
+}
+
+impl InputRegion {
+    pub fn new_region(client_state: c_wrapper::OpaqueMut) -> Self {
+        let wl_region = unsafe {
+            c_wrapper::create_region(client_state)
+        };
+
+        Self::Region(wl_region)
+    }
+
+    pub fn new_all() -> Self {
+        Self::All
+    }
+
+    pub fn assign_to(&self, client_state: c_wrapper::OpaqueMut) {
+        match *self {
+            Self::Region(wl_region) => unsafe {
+                c_wrapper::set_input_region(client_state, wl_region);
+            },
+            Self::All => {},
+        }
+    }
+}
+
+impl Drop for InputRegion {
+    fn drop(&mut self) {
+        match *self {
+            Self::Region(wl_region) => unsafe {
+                c_wrapper::destroy_region(wl_region);
+            },
+            Self::All => {},
+        }
+    }
+}
+
+impl ops::AddAssign<InputRectangle> for InputRegion {
+    fn add_assign(&mut self, input_rectangle: InputRectangle) {
+        match *self {
+            Self::Region(wl_region) => unsafe {
+                c_wrapper::add_region(
+                    wl_region,
+                    input_rectangle.coords.0,
+                    input_rectangle.coords.1,
+                    input_rectangle.dimensions.0,
+                    input_rectangle.dimensions.1,
+                )
+            },
+            Self::All => {},
+        }
+    }
+}
+
+impl ops::SubAssign<InputRectangle> for InputRegion {
+    fn sub_assign(&mut self, input_rectangle: InputRectangle) {
+        match *self {
+            Self::Region(wl_region) => unsafe {
+                c_wrapper::subtract_region(
+                    wl_region,
+                    input_rectangle.coords.0,
+                    input_rectangle.coords.1,
+                    input_rectangle.dimensions.0,
+                    input_rectangle.dimensions.1,
+                )
+            },
+            Self::All => {},
+        }
+    }
+}
+
 #[derive(Clone, Hash, PartialEq, Eq, Debug)]
 pub enum Role {
     LayerSurface,
@@ -138,5 +221,6 @@ impl RoleConfig {
 pub struct SurfaceConfig {
     pub width: u32,
     pub height: u32,
+    pub input_region: InputRegion,
     pub role_config: RoleConfig,
 }

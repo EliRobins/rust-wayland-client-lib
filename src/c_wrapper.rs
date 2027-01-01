@@ -31,6 +31,12 @@ unsafe extern "C" {
 
     pub fn display_dispatch(client_state: OpaqueMut) -> ffi::c_int;
 
+    pub fn create_region(client_state: OpaqueMut) -> *mut ffi::c_void;
+    pub fn destroy_region(wl_region: *mut ffi::c_void);
+    pub fn add_region(wl_region: *mut ffi::c_void, x: u32, y: u32, width: u32, height: u32);
+    pub fn subtract_region(wl_region: *mut ffi::c_void, x: u32, y: u32, width: u32, height: u32);
+    pub fn set_input_region(client_state: OpaqueMut, wl_region: *mut ffi::c_void);
+
     pub fn set_layer_surface(client_state: OpaqueMut, layer: u32);
     pub fn layer_surface_set_size(client_state: OpaqueMut, width: u32, height: u32);
     pub fn layer_surface_set_anchor(client_state: OpaqueMut, anchor: u32);
@@ -77,6 +83,8 @@ pub extern "C" fn configure_surface(client_state: OpaqueMut, config_data: *const
     };
 
     let (c_width, c_height) = (surface_config.width, surface_config.height);
+
+    surface_config.input_region.assign_to(client_state);
 
     match surface_config.role_config {
         RoleConfig::LayerSurface {

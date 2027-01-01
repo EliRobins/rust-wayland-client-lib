@@ -272,6 +272,26 @@ int display_dispatch(ClientState *client_state) {
     return wl_display_dispatch(client_state->wl_display);
 }
 
+void *create_region(ClientState *client_state) {
+    return wl_compositor_create_region(client_state->wl_compositor);
+}
+
+void destroy_region(void *wl_region) {
+    wl_region_destroy(wl_region);
+}
+
+void add_region(void *wl_region, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+    wl_region_add(wl_region, x, y, width, height);
+}
+
+void subtract_region(void *wl_region, uint32_t x, uint32_t y, uint32_t width, uint32_t height) {
+    wl_region_subtract(wl_region, x, y, width, height);
+}
+
+void set_input_region(ClientState *client_state, void *wl_region) {
+    wl_surface_set_input_region(client_state->wl_surface, wl_region);
+}
+
 bool set_layer_surface(ClientState *client_state, uint32_t layer) {
     if (client_state->zwlr_layer_surface_v1 == NULL) {
         client_state->zwlr_layer_surface_v1 = zwlr_layer_shell_v1_get_layer_surface(client_state->zwlr_layer_shell_v1, client_state->wl_surface, NULL, layer, "LAYER_SURFACE");

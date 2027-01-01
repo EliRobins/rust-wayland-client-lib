@@ -16,6 +16,12 @@ ClientState *init_client(uint32_t width, uint32_t height, void *user_data, const
 // Returns the number of dispatched events on sucess or -1 on failure. This is blocking
 int display_dispatch(ClientState *client_state);
 
+void *create_region(ClientState *client_state);
+void destroy_region(void *wl_region);
+void add_region(void *wl_region, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+void subtract_region(void *wl_region, uint32_t x, uint32_t y, uint32_t width, uint32_t height);
+void set_input_region(ClientState *client_state, void *wl_region);
+
 // The function to get a layer surface
 bool set_layer_surface(ClientState *client_state, uint32_t layer);
 // The functions that work when the client has a layer surface
