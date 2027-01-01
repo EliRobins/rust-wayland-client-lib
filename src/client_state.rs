@@ -84,7 +84,7 @@ impl<T: 'static> ClientState<T> {
     ///
     /// `bool` - If the display should close.
     #[must_use]
-    pub fn should_close(&self) -> bool {
+    pub fn should_close(&mut self) -> bool {
         let closed = unsafe {
             c_wrapper::get_closed(self.ptr.as_const())
         };
