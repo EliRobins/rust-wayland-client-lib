@@ -27,7 +27,7 @@ void layer_surface_set_keyboard_interactivity(ClientState *client_state, uint32_
 void layer_surface_add_listener(ClientState *client_state);
 
 // Basic getters
-bool should_close(const ClientState *client_state);
+bool get_closed(const ClientState *client_state);
 uint32_t get_last_frame(const ClientState *client_state);
 uint32_t get_dt(const ClientState *client_state);
 uint32_t get_width(const ClientState *client_state);

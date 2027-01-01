@@ -78,24 +78,24 @@ impl<T: 'static> ClientState<T> {
         }
     }
 
-    /// A blocking check that determines if/when the next frame should occur.
-    #[must_use]
-    pub fn display_dispatch(&mut self) -> bool {
-        let dispatch = unsafe {
-            c_wrapper::display_dispatch(self.ptr)
-        };
-        dispatch != -1
-    }
-
-    /// Whether or not the display should close.
+    /// A blocking check for whether or not the display should close. This will block
+    /// until the next frame is ready.
     /// # Returns
     ///
     /// `bool` - If the display should close.
     #[must_use]
     pub fn should_close(&self) -> bool {
-        unsafe {
-            c_wrapper::should_close(self.ptr.as_const())
-        }
+        let closed = unsafe {
+            c_wrapper::get_closed(self.ptr.as_const())
+        };
+
+        let display_dispatch = unsafe {
+            c_wrapper::display_dispatch(self.ptr)
+        };
+
+        // Either we know we should close because the compositor told us (`closed`)
+        // or we know we should close because `display_dispatch` failed (returned -1)
+        closed || display_dispatch == -1
     }
 
     /// Gets the time of the last frame.

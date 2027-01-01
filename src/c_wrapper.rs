@@ -39,7 +39,7 @@ unsafe extern "C" {
     pub fn layer_surface_set_keyboard_interactivity(client_state: OpaqueMut, interactivity: u32);
     pub fn layer_surface_add_listener(client_state: OpaqueMut);
 
-    pub fn should_close(client_state: OpaqueConst) -> bool;
+    pub fn get_closed(client_state: OpaqueConst) -> bool;
     pub fn get_last_frame_time(client_state: OpaqueConst) -> u32;
     pub fn get_dt(client_state: OpaqueConst) -> u32;
     pub fn get_width(client_state: OpaqueConst) -> u32;

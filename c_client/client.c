@@ -315,7 +315,7 @@ void layer_surface_add_listener(ClientState *client_state) {
     zwlr_layer_surface_v1_add_listener(client_state->zwlr_layer_surface_v1, &zwlr_layer_surface_v1_listener, client_state);
 }
 
-bool should_close(const ClientState *client_state) {
+bool get_closed(const ClientState *client_state) {
     return client_state->closed;
 }
 
