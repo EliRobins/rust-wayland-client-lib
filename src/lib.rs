@@ -11,5 +11,5 @@ pub mod client_state;
 
 pub use color::Color;
 pub use pixels::Pixels;
-pub use config_types::{layer_surface, SurfaceConfig, RoleConfig};
+pub use config_types::{layer_surface, SurfaceConfig, RoleConfig, InputRegion};
 pub use client_state::ClientState;
