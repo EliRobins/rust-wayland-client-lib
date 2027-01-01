@@ -118,37 +118,56 @@ pub struct InputRectangle {
     dimensions: (u32, u32),
 }
 
+#[derive(Clone, Hash, PartialEq, Eq, Debug, Default)]
+pub enum InputSign {
+    #[default]
+    Add,
+    Subtract,
+}
+
 #[derive(Clone, Hash, PartialEq, Eq, Debug)]
 pub enum InputRegion {
-    Region(*mut ffi::c_void),
+    Region(Vec<(InputRectangle, InputSign)>),
     All,
 }
 
 impl InputRegion {
-    pub fn new(client_state: c_wrapper::OpaqueMut) -> Self {
-        let wl_region = unsafe {
-            c_wrapper::create_region(client_state)
-        };
-
-        Self::Region(wl_region)
+    pub fn new() -> Self {
+        Self::Region(Vec::new())
     }
 
     pub fn assign_to(&self, client_state: c_wrapper::OpaqueMut) {
-        match *self {
-            Self::Region(wl_region) => unsafe {
-                c_wrapper::set_input_region(client_state, wl_region);
-            },
-            Self::All => {},
-        }
-    }
-}
+        match self {
+            Self::Region(rectangles) => unsafe {
+                let wl_region = c_wrapper::create_region(client_state);
 
-impl Drop for InputRegion {
-    fn drop(&mut self) {
-        match *self {
-            Self::Region(wl_region) => unsafe {
+                for (rectangle, sign) in rectangles {
+                    match sign {
+                        InputSign::Add => {
+                            c_wrapper::add_region(
+                                wl_region,
+                                rectangle.coords.0,
+                                rectangle.coords.1,
+                                rectangle.dimensions.0,
+                                rectangle.dimensions.1,
+                            );
+                        },
+                        InputSign::Subtract => {
+                            c_wrapper::subtract_region(
+                                wl_region,
+                                rectangle.coords.0,
+                                rectangle.coords.1,
+                                rectangle.dimensions.0,
+                                rectangle.dimensions.1,
+                            );
+                        }
+                    }
+                }
+
+                c_wrapper::set_input_region(client_state, wl_region);
                 c_wrapper::destroy_region(wl_region);
             },
+
             Self::All => {},
         }
     }
@@ -156,15 +175,9 @@ impl Drop for InputRegion {
 
 impl ops::AddAssign<InputRectangle> for InputRegion {
     fn add_assign(&mut self, input_rectangle: InputRectangle) {
-        match *self {
-            Self::Region(wl_region) => unsafe {
-                c_wrapper::add_region(
-                    wl_region,
-                    input_rectangle.coords.0,
-                    input_rectangle.coords.1,
-                    input_rectangle.dimensions.0,
-                    input_rectangle.dimensions.1,
-                )
+        match self {
+            Self::Region(rectangles) => {
+                rectangles.push((input_rectangle, InputSign::Add));
             },
             Self::All => {},
         }
@@ -173,15 +186,9 @@ impl ops::AddAssign<InputRectangle> for InputRegion {
 
 impl ops::SubAssign<InputRectangle> for InputRegion {
     fn sub_assign(&mut self, input_rectangle: InputRectangle) {
-        match *self {
-            Self::Region(wl_region) => unsafe {
-                c_wrapper::subtract_region(
-                    wl_region,
-                    input_rectangle.coords.0,
-                    input_rectangle.coords.1,
-                    input_rectangle.dimensions.0,
-                    input_rectangle.dimensions.1,
-                )
+        match self {
+            Self::Region(rectangles) => {
+                rectangles.push((input_rectangle, InputSign::Subtract));
             },
             Self::All => {},
         }
