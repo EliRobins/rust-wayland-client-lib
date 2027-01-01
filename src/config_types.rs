@@ -125,16 +125,12 @@ pub enum InputRegion {
 }
 
 impl InputRegion {
-    pub fn new_region(client_state: c_wrapper::OpaqueMut) -> Self {
+    pub fn new(client_state: c_wrapper::OpaqueMut) -> Self {
         let wl_region = unsafe {
             c_wrapper::create_region(client_state)
         };
 
         Self::Region(wl_region)
-    }
-
-    pub fn new_all() -> Self {
-        Self::All
     }
 
     pub fn assign_to(&self, client_state: c_wrapper::OpaqueMut) {
